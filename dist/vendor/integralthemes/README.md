@@ -24,6 +24,13 @@ This is **not a standalone deployable site**. It contains no:
 
 ## How Microsites Consume This Theme
 
+> **Scope: Netlify-deployed static sites only.**
+> This theme and the `sync-microsites` workflow are designed for plain HTML/CSS sites deployed via Netlify — the standard pattern for all Integral Ed microsites. They are **not intended for Vite/React/Next.js or other bundled apps** deployed via Vercel or similar. Those apps manage their own dependencies and styling; adding them to the sync matrix would push unused files into their repos.
+>
+> Quick check before adding a repo to the matrix:
+> - ✅ Has `src/index.html` and a `vendor/` directory → add to matrix
+> - 🚫 Has a `package.json` with a bundler (Vite, webpack, Next.js) or deploys via Vercel → keep out
+
 ### Installation
 
 Vendor this theme into your microsite using git subtree or submodule.
@@ -165,7 +172,7 @@ integralthemes/
 │   ├── brand/           # Logos and favicons
 │   └── icons/           # UI icons (SVG)
 ├── components/
-│   └── widgets.html     # Universal chat widget (Chatbase)
+│   └── widgets.html     # Sales Assistant chat bubble (integral-ed.app), all sites
 └── README.md
 ```
 
@@ -596,48 +603,35 @@ Copy-paste ready HTML templates for all available components. Replace placeholde
 
 ### JavaScript Widgets
 
-#### Universal Chat Widget (Chatbase)
+#### Universal Sales Assistant Chat Bubble
 
 **Location:** `components/widgets.html`
 
-A shared customer support chat widget that appears across all Integral Ed microsites.
+A shared chat bubble powered by the Integral Ed agent platform
+(`https://integral-ed.app/embed/sales-assistant-v1.js`). It replaces the
+Chatbase popup retired in 2026.
 
-**Features:**
-- Loads after 10-second delay (avoids impacting page load performance)
-- Appears bottom-right corner (Chatbase default position)
-- Single shared Chatbase ID for unified conversation history
-- Automatically captures URL and UTM parameters as context
-- Context sent once per session (invisible to user)
-- No per-site configuration needed
+- Loads **5 seconds after window load** so it never competes with page load.
+- Bottom-right, brand purple (`#600b68`), custom icon; does not auto-open.
+- Not loaded on phones or short landscape screens (`max-width: 768px` or
+  `max-height: 500px`). `theme/components.css` uses the same media query to hide
+  the bubble if a window shrinks later, and to let `.navbar` scroll away instead
+  of staying fixed. The bar stays fixed only while the menu is open, so the close
+  button can't scroll off screen. A page with its own sticky bars below the menu
+  bar needs to move them to `top: 0` at that size.
+- Config lives in `window.IEAgentConfig` inside the partial. Change it there
+  and it propagates to every microsite on the next sync.
+- **Allowed origins** are configured on the integral-ed.app side. When a
+  microsite goes live on a new domain, add it there (and to the GA4 linker
+  list in `analytics.html`).
 
-**Implementation in Microsites:**
+**Usage:** microsite builds inject this file before `</body>` on every page.
+Pages that must not show the bubble (e.g. the main site's 15th-anniversary
+page) carry an `<!-- @no-widget -->` marker that the build honors.
 
-Microsites should inject this widget at build time into the `<body>` of all HTML pages.
-
-**Example build script integration:**
-```javascript
-// Read widget HTML
-const widgetHtml = fs.readFileSync(
-  'vendor/integralthemes/components/widgets.html',
-  'utf8'
-);
-
-// Inject before closing </body> tag
-const updatedHtml = htmlContent.replace(
-  '</body>',
-  `${widgetHtml}\n</body>`
-);
-```
-
-**Technical Details:**
-- **Chatbase ID**: `Yb5-ZOPsnSt9Ju6r3P7C7`
-- **Domain**: `www.chatbase.co`
-- **Load delay**: 10 seconds (10000ms)
-- **Position**: Bottom-right (default)
-- **Context capture**: URL, path, and UTM parameters (source, medium, campaign, term, content)
-- **Context format**: `INTEGRAL_CONTEXT:{json}` sent as first message
-- **Session tracking**: Uses `sessionStorage` to send context once per session
-- **Identical across all sites**: No customization per microsite
+Because this file propagates to every site via
+`.github/workflows/sync-microsites.yml`, coordinate any change here across
+all microsites.
 
 ### Selector Compatibility
 
